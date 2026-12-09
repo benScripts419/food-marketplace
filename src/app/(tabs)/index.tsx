@@ -23,6 +23,8 @@ import HomeCarousel, { Promotion } from "@/components/HomeCarousel";
 import { loadDeliveryLocation } from "@/lib/deliveryLocation";
 import { supabase } from "@/lib/supabase";
 
+const deliveryRequestButton = require("@/assets/images/delivery-request-button.png");
+
 // --------------------------------------------------
 // TYPES
 // --------------------------------------------------
@@ -405,6 +407,26 @@ export default function HomeScreen() {
 
           <View className="mt-5">
             <HomeCarousel promotion={promotion} loading={loadingPromotion} />
+          </View>
+
+          <View className="mt-3 px-5">
+            <TouchableOpacity
+              activeOpacity={0.9}
+              accessibilityRole="button"
+              accessibilityLabel="Request a delivery"
+              onPress={() => router.push("/delivery-request")}
+              style={{
+                height: 88,
+                borderRadius: 16,
+                overflow: "hidden",
+              }}
+            >
+              <Image
+                source={deliveryRequestButton}
+                resizeMode="stretch"
+                style={{ width: "100%", height: "100%" }}
+              />
+            </TouchableOpacity>
           </View>
 
           {/* ==========================================

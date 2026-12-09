@@ -32,7 +32,7 @@ export type Promotion = {
   end_date: string | null;
 };
 
-type SlideId = "promotion" | "delivery" | "catering";
+type SlideId = "promotion" | "catering";
 
 // --------------------------------------------------
 // CONSTANTS
@@ -73,7 +73,6 @@ export default function HomeCarousel({
   const slides = useMemo<SlideId[]>(
     () => [
       ...(promotion ? (["promotion"] as const) : []),
-      "delivery",
       "catering",
     ],
     [promotion],
@@ -229,51 +228,6 @@ export default function HomeCarousel({
                   <Text className="text-5xl">🌯</Text>
                 </View>
               )}
-            </View>
-          </PromoBackdrop>
-        </TouchableOpacity>
-      );
-    }
-
-    if (id === "delivery") {
-      return (
-        <TouchableOpacity
-          activeOpacity={0.92}
-          accessibilityRole="button"
-          accessibilityLabel="Request a delivery"
-          onPress={() => router.push("/delivery-request")}
-        >
-          <PromoBackdrop variant="delivery" height={SLIDE_HEIGHT}>
-            <View
-              className="flex-1 justify-center px-5"
-              style={{ paddingRight: 140 }}
-            >
-              <Text
-                className="text-2xl font-extrabold text-white"
-                numberOfLines={1}
-              >
-                Need a delivery?
-              </Text>
-
-              <Text
-                className="mt-1 text-xs leading-5 text-white"
-                numberOfLines={2}
-              >
-                Already ordered from a restaurant? Let AkroBite bring it to you.
-              </Text>
-
-              <Text
-                className="mt-1 text-[11px] text-white/80"
-                numberOfLines={1}
-              >
-                A service fee applies.
-              </Text>
-
-              <View className="mt-3 self-start rounded-lg bg-white px-4 py-2">
-                <Text className="text-xs font-bold text-primary">
-                  Request delivery
-                </Text>
-              </View>
             </View>
           </PromoBackdrop>
         </TouchableOpacity>

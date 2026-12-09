@@ -23,8 +23,6 @@ import HomeCarousel, { Promotion } from "@/components/HomeCarousel";
 import { loadDeliveryLocation } from "@/lib/deliveryLocation";
 import { supabase } from "@/lib/supabase";
 
-const deliveryRequestButton = require("@/assets/images/delivery-request-button.png");
-
 // --------------------------------------------------
 // TYPES
 // --------------------------------------------------
@@ -416,16 +414,48 @@ export default function HomeScreen() {
               accessibilityLabel="Request a delivery"
               onPress={() => router.push("/delivery-request")}
               style={{
-                height: 88,
+                minHeight: 88,
                 borderRadius: 16,
-                overflow: "hidden",
+                borderWidth: 1,
+                borderColor: "#E6E6E6",
+                backgroundColor: "#FFFFFF",
+                paddingHorizontal: 18,
+                paddingVertical: 16,
+                flexDirection: "row",
+                alignItems: "center",
+                shadowColor: "#000000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.06,
+                shadowRadius: 4,
+                elevation: 2,
               }}
             >
-              <Image
-                source={deliveryRequestButton}
-                resizeMode="stretch"
-                style={{ width: "100%", height: "100%" }}
-              />
+              <View
+                style={{
+                  width: 54,
+                  height: 54,
+                  borderRadius: 16,
+                  backgroundColor: "#E53535",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Ionicons name="bicycle-outline" size={30} color="#FFFFFF" />
+              </View>
+
+              <View className="ml-4 flex-1">
+                <Text className="text-[16px] font-bold text-[#111111]">
+                  Request Delivery
+                </Text>
+                <Text
+                  className="mt-1 text-[13px] leading-5 text-[#777777]"
+                  numberOfLines={2}
+                >
+                  Already ordered? We&apos;ll pick it up.
+                </Text>
+              </View>
+
+              <Ionicons name="chevron-forward" size={22} color="#E53535" />
             </TouchableOpacity>
           </View>
 

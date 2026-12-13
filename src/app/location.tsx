@@ -28,79 +28,84 @@ const GOOD_ACCURACY_METERS = 50;
 // can't see the satellites and reports 100 m to 300 m.
 const LANDMARK_REQUIRED_ABOVE_METERS = 100;
 
-// How long to keep refining the fix, and the accuracy at which to stop early.
-const REFINE_SECONDS = 10;
-const ACCURATE_ENOUGH_METERS = 25;
+const isWeb = Platform.OS === "web";
+const LOCATION_TIMEOUT_MS = 20_000;
 
-// Use an explicit current-position read instead of a watch loop. Some devices and
-// browsers fail to keep reporting GPS fixes reliably with watchPositionAsync,
-// which is why the delivery pin can appear "stuck" or never acquire a usable fix.
-async function getCurrentLocation(): Promise<Location.LocationObject> {
-  const attempts = [
-    () =>
-      Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.BestForNavigation,
-      }),
-    () =>
-      Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      }),
-    () =>
-      Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      }),
-  ];
-
-  let lastError: unknown;
-
-  for (const attempt of attempts) {
-    try {
-      return await attempt();
-    } catch (error) {
-      lastError = error;
-    }
+function getBrowserCurrentLocation(): Promise<Location.LocationObject> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) {
+    return Promise.reject(
+      new Error("Location is unavailable in this browser."),
+    );
   }
 
-  if (isWeb && typeof navigator !== "undefined" && navigator.geolocation) {
-    try {
-      return await new Promise<Location.LocationObject>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            resolve({
-              coords: {
-                latitude: position.coords.latitude,
-                longitude: position.coords.longitude,
-                altitude: position.coords.altitude ?? null,
-                accuracy: position.coords.accuracy ?? 0,
-                altitudeAccuracy: position.coords.altitudeAccuracy ?? null,
-                heading: position.coords.heading ?? null,
-                speed: position.coords.speed ?? null,
-              },
-              timestamp: position.timestamp,
-              mocked: false,
-            } as Location.LocationObject);
+  // On web this call both prompts for permission and obtains the fix.
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          coords: {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            altitude: position.coords.altitude,
+            accuracy: position.coords.accuracy,
+            altitudeAccuracy: position.coords.altitudeAccuracy,
+            heading: position.coords.heading,
+            speed: position.coords.speed,
           },
-          (error) => {
-            reject(new Error(error.message || "Geolocation failed."));
-          },
-          {
-            enableHighAccuracy: true,
-            timeout: 15000,
-            maximumAge: 0,
-          },
-        );
-      });
-    } catch (error) {
-      lastError = error;
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("No location fix was received.");
+          timestamp: position.timestamp,
+        });
+      },
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) {
+          reject(new Error("Location permission was denied."));
+        } else if (error.code === error.TIMEOUT) {
+          reject(
+            new Error(
+              "Location request timed out. Move near a window or outside and try again.",
+            ),
+          );
+        } else {
+          reject(
+            new Error(
+              "Your browser could not determine your location. Check device location services and try again.",
+            ),
+          );
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: LOCATION_TIMEOUT_MS,
+        maximumAge: 0,
+      },
+    );
+  });
 }
 
-const isWeb = Platform.OS === "web";
+function getNativeCurrentLocation(): Promise<Location.LocationObject> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(
+        new Error(
+          "Location request timed out. Turn on location services and try again near a window or outside.",
+        ),
+      );
+    }, LOCATION_TIMEOUT_MS);
+
+    void Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.High,
+      mayShowUserSettingsDialog: true,
+    }).then(
+      (position) => {
+        clearTimeout(timeout);
+        resolve(position);
+      },
+      (error: unknown) => {
+        clearTimeout(timeout);
+        reject(error);
+      },
+    );
+  });
+}
 
 // Goes back if there is a screen to go back to, otherwise to the fallback.
 // Kept inside this screen so saving never depends on another file.
@@ -182,7 +187,7 @@ export default function LocationScreen() {
     };
   }, []);
 
-  const useCurrentLocation = async () => {
+  const handleUseCurrentLocation = async () => {
     setLocating(true);
     setMessage(null);
 
@@ -191,26 +196,30 @@ export default function LocationScreen() {
         throw new Error("insecure page");
       }
 
-      const permission = await Location.requestForegroundPermissionsAsync();
+      let position: Location.LocationObject;
 
-      if (!permission.granted) {
-        throw new Error(
-          "Allow location access while using the app, then try again.",
-        );
+      if (isWeb) {
+        position = await getBrowserCurrentLocation();
+      } else {
+        const permission =
+          await Location.requestForegroundPermissionsAsync();
+
+        if (!permission.granted) {
+          throw new Error(
+            "Allow location access while using the app, then try again.",
+          );
+        }
+
+        const enabled = await Location.hasServicesEnabledAsync();
+
+        if (!enabled) {
+          throw new Error(
+            "Turn on your device's location services and try again.",
+          );
+        }
+
+        position = await getNativeCurrentLocation();
       }
-
-      const enabled = await Location.hasServicesEnabledAsync();
-
-      if (!enabled) {
-        throw new Error(
-          "Turn on your device's location services and try again.",
-        );
-      }
-
-      // Prefer a fresh GPS reading with a direct current fix. Some platforms have
-      // unreliable watchPositionAsync behavior, which causes delivery pins to fail
-      // or stay stale even when GPS is available.
-      const position = await getCurrentLocation();
 
       setCoordinate({
         latitude: position.coords.latitude,
@@ -391,7 +400,7 @@ export default function LocationScreen() {
           ) : null}
 
           <Pressable
-            onPress={() => void useCurrentLocation()}
+            onPress={() => void handleUseCurrentLocation()}
             disabled={locating}
             className="mt-4 h-12 flex-row items-center justify-center rounded-xl bg-primary"
           >
@@ -409,8 +418,8 @@ export default function LocationScreen() {
 
           {locating ? (
             <Text className="mt-2 text-center text-xs text-textSecondary">
-              Finding the most accurate position. This can take up to{" "}
-              {REFINE_SECONDS} seconds.
+              Finding your location. This can take up to{" "}
+              {LOCATION_TIMEOUT_MS / 1000} seconds.
             </Text>
           ) : null}
 

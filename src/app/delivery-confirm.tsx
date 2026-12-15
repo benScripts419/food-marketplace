@@ -55,9 +55,10 @@ export default function DeliveryConfirmScreen() {
 
   // What the customer was shown on the previous screen. The server works out
   // the real amount again before anything is charged.
-  const deliveryFee = Number(one(params.deliveryFee)) || 0;
-  const serviceFee = Number(one(params.serviceFee)) || 0;
-  const expectedTotal = Number(one(params.total)) || deliveryFee + serviceFee;
+  const routeDeliveryFee = Number(one(params.deliveryFee)) || 0;
+  const routeServiceFee = Number(one(params.serviceFee)) || 0;
+  const routeTotal =
+    Number(one(params.total)) || routeDeliveryFee + routeServiceFee;
 
   const paymentLock = useRef(false);
 
@@ -70,11 +71,11 @@ export default function DeliveryConfirmScreen() {
   const [reference, setReference] = useState<string | null>(null);
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
 
-  // Set when the server's total differs from the one the customer saw.
-  const [mismatch, setMismatch] = useState<{
-    url: string;
-    total: number;
-  } | null>(null);
+  const [verifiedCharges, setVerifiedCharges] = useState({
+    deliveryFee: routeDeliveryFee,
+    serviceFee: routeServiceFee,
+    total: routeTotal,
+  });
 
   const openPayment = (url: string) => {
     setPaymentUrl(url);
@@ -127,11 +128,20 @@ export default function DeliveryConfirmScreen() {
       setOrderId(result.orderId);
       setReference(result.reference);
 
-      // If the verified total is different, the customer has to agree to it.
-      if (Math.abs(serverTotal - expectedTotal) > 0.01) {
-        setMismatch({ url: result.authorization_url, total: serverTotal });
-        return;
-      }
+      const serverDeliveryFee = Number(result.deliveryFee);
+      const serverServiceFee = Number(result.serviceFee);
+
+      setVerifiedCharges({
+        deliveryFee:
+          Number.isFinite(serverDeliveryFee) && serverDeliveryFee >= 0
+            ? serverDeliveryFee
+            : routeDeliveryFee,
+        serviceFee:
+          Number.isFinite(serverServiceFee) && serverServiceFee >= 0
+            ? serverServiceFee
+            : routeServiceFee,
+        total: serverTotal,
+      });
 
       openPayment(result.authorization_url);
     } catch (caught) {
@@ -397,14 +407,14 @@ export default function DeliveryConfirmScreen() {
           <View className="mt-4 flex-row items-center justify-between">
             <Text className="text-sm text-textSecondary">Delivery fee</Text>
             <Text className="font-bold text-text">
-              GH₵{deliveryFee.toFixed(2)}
+              GH₵{verifiedCharges.deliveryFee.toFixed(2)}
             </Text>
           </View>
 
           <View className="mt-3 flex-row items-center justify-between">
             <Text className="text-sm text-textSecondary">Service fee</Text>
             <Text className="font-bold text-text">
-              GH₵{serviceFee.toFixed(2)}
+              GH₵{verifiedCharges.serviceFee.toFixed(2)}
             </Text>
           </View>
 
@@ -412,7 +422,7 @@ export default function DeliveryConfirmScreen() {
             <View className="flex-row items-center justify-between">
               <Text className="font-bold text-text">Total</Text>
               <Text className="text-xl font-bold text-primary">
-                GH₵{expectedTotal.toFixed(2)}
+                GH₵{verifiedCharges.total.toFixed(2)}
               </Text>
             </View>
 
@@ -423,37 +433,6 @@ export default function DeliveryConfirmScreen() {
           </View>
         </View>
 
-        {/* THE TOTAL CHANGED */}
-        {mismatch ? (
-          <View className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5">
-            <Text className="font-bold text-amber-800">Total updated</Text>
-
-            <Text className="mt-1 text-sm leading-5 text-amber-800">
-              You saw GH₵{expectedTotal.toFixed(2)}, but the checked total is
-              GH₵{mismatch.total.toFixed(2)}. Continue with the checked amount?
-            </Text>
-
-            <View className="mt-4 flex-row">
-              <Pressable
-                onPress={() => {
-                  setMismatch(null);
-                  setOrderId(null);
-                  setReference(null);
-                }}
-                className="mr-2 flex-1 items-center rounded-xl bg-white py-3"
-              >
-                <Text className="font-bold text-text">Cancel</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => openPayment(mismatch.url)}
-                className="flex-1 items-center rounded-xl bg-primary py-3"
-              >
-                <Text className="font-bold text-white">Continue</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
       </ScrollView>
 
       {/* PAY */}
@@ -466,9 +445,9 @@ export default function DeliveryConfirmScreen() {
 
         <Pressable
           onPress={() => void startPayment()}
-          disabled={paying || mismatch !== null}
+          disabled={paying}
           className={`h-14 flex-row items-center justify-center rounded-xl bg-primary ${
-            paying || mismatch !== null ? "opacity-50" : ""
+            paying ? "opacity-50" : ""
           }`}
         >
           {paying ? (
@@ -478,7 +457,7 @@ export default function DeliveryConfirmScreen() {
               <Text className="font-bold text-white">Pay now</Text>
 
               <Text className="ml-3 font-bold text-white">
-                GH₵{expectedTotal.toFixed(2)}
+                GH₵{verifiedCharges.total.toFixed(2)}
               </Text>
             </>
           )}

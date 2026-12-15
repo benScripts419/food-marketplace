@@ -40,6 +40,8 @@ export async function initializeDeliveryPayment(input: DeliveryPaymentInput) {
     reference: string;
     authorization_url: string;
     access_code: string;
+    deliveryFee?: number;
+    serviceFee?: number;
     total: number;
     currency: string;
   };

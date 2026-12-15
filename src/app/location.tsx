@@ -92,7 +92,7 @@ function getNativeCurrentLocation(): Promise<Location.LocationObject> {
     }, LOCATION_TIMEOUT_MS);
 
     void Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.High,
+      accuracy: Location.Accuracy.Highest,
       mayShowUserSettingsDialog: true,
     }).then(
       (position) => {

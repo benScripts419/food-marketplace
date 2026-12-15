@@ -31,11 +31,17 @@ import {
 
 const isWeb = Platform.OS === "web";
 
+function one(value?: string | string[]): string {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
 export default function PaymentScreen() {
   const params = useLocalSearchParams<{
     customerName?: string;
     customerPhone?: string;
     customerAltPhone?: string;
+    deliveryFee?: string | string[];
+    deliveryTown?: string | string[];
   }>();
 
   const {
@@ -119,7 +125,19 @@ export default function PaymentScreen() {
     [cartItems, savedLocation],
   );
 
-  const deliveryFee = deliveryQuote.ok ? deliveryQuote.fee : 0;
+  const checkoutFeeParam = one(params.deliveryFee).trim();
+  const checkoutDeliveryFee = checkoutFeeParam
+    ? Number(checkoutFeeParam)
+    : Number.NaN;
+  const deliveryFee =
+    Number.isFinite(checkoutDeliveryFee) && checkoutDeliveryFee >= 0
+      ? checkoutDeliveryFee
+      : deliveryQuote.ok
+        ? deliveryQuote.fee
+        : 0;
+  const deliveryTown =
+    one(params.deliveryTown).trim() ||
+    (deliveryQuote.ok ? deliveryQuote.town : "");
   const serviceFee = cartItems.length > 0 ? 3.5 : 0;
 
   // This is the screen estimate. The backend remains authoritative.
@@ -186,7 +204,7 @@ export default function PaymentScreen() {
       }
 
       const expectedTotal = Number(
-        (cartTotal + quote.fee + serviceFee).toFixed(2),
+        (cartTotal + deliveryFee + serviceFee).toFixed(2),
       );
 
       const payload = {
@@ -516,7 +534,7 @@ export default function PaymentScreen() {
             <View className="mb-3 flex-row justify-between">
               <Text className="text-textSecondary">Delivering to</Text>
               <Text className="ml-3 flex-1 text-right font-medium text-text">
-                {deliveryQuote.town}
+                {deliveryTown}
               </Text>
             </View>
           ) : (

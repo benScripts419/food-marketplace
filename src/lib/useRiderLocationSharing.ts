@@ -49,7 +49,7 @@ export function useRiderLocationSharing(
 
       subscription = await Location.watchPositionAsync(
         {
-          accuracy: Location.Accuracy.Balanced,
+          accuracy: Location.Accuracy.High,
           timeInterval: 5000,
           distanceInterval: 10,
         },
